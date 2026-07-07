@@ -1,0 +1,144 @@
+﻿@model Pantreats.Models.Donor
+
+@{
+    ViewData["Title"] = "Donor Details";
+}
+
+<div class="vendor-details-page py-4">
+
+    @if (TempData["StatusMessage"] is string statusMessage)
+    {
+        var statusType = TempData["StatusType"] as string ?? "success";
+        var toastClass = statusType == "error" ? "text-bg-danger" : "text-bg-success";
+        var toastTitle = statusType == "error" ? "Action failed" : "Success";
+
+        <div class="toast-container position-fixed top-0 end-0 p-3">
+            <div id="donorStatusToast" class="toast @toastClass border-0" role="alert" aria-live="assertive" aria-atomic="true">
+                <div class="toast-header">
+                    <strong class="me-auto">@toastTitle</strong>
+                    <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+                </div>
+                <div class="toast-body">
+                    @statusMessage
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="mb-3">
+        <a asp-controller="Donor" asp-action="Index" class="btn student-back-btn">
+            ← Back to Donors
+        </a>
+    </div>
+
+    <div class="student-profile-card mb-4">
+
+        <div class="student-history-header mb-3">
+            <div>
+                <h1 class="student-details-title mb-1">@Model.Name</h1>
+            </div>
+
+            <div>
+                <a asp-controller="Donor"
+                       asp-action="Edit"
+                       asp-route-id="@Model.DonorID"
+                       class="inventory-edit-btn">
+                    Edit Donor
+                </a>
+            </div>
+        </div>
+
+        <div class="student-profile-grid mt-4">
+
+            <div class="student-profile-item">
+                <span>Phone Number</span>
+                <strong>@(Model.PhoneNumber ?? "not added")</strong>
+            </div>
+
+            <div class="student-profile-item">
+                <span>Email</span>
+                <strong>@(Model.Email ?? "not added")</strong>
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="student-card">
+
+        <div class="student-history-header mb-3">
+
+            <div>
+                <h2 class="student-section-title mb-1">Donation History</h2>
+                <p class="student-page-subtitle mb-0">
+                    This will show all donations from this vendor.
+                </p>
+            </div>
+
+            <div>
+                <a href="#" class="inventory-edit-btn">
+                    Add Donation
+                </a>
+            </div>
+
+        </div>
+
+        <div class="table-responsive">
+            <table class="table student-table align-middle mb-0">
+
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Description</th>
+                        <th>Quantity</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @if (Model.Donations != null && Model.Donations.Any())
+                    {
+                        @foreach (var donation in Model.Donations)
+                        {
+                            foreach (var item in donation.DonationItems)
+                            {
+                                <tr>
+                                    <td>@donation.DonationDate.ToShortDateString()</td>
+                                    <td>@item.ItemName</td>
+                                    <td>@item.Quantity</td>
+                                </tr>
+                            }
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="3" class="text-muted text-center py-4">
+                                No donations yet.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+
+            </table>
+        </div>
+
+    </div>
+
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const toastElement = document.getElementById("donorStatusToast");
+            if (!toastElement) {
+                return;
+            }
+
+            const toast = new bootstrap.Toast(toastElement, {
+                delay: 3500
+            });
+
+            toast.show();
+        });
+    </script>
+}

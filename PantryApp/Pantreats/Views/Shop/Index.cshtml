@@ -1,0 +1,1088 @@
+@model Pantreats.Models.ShopViewModel
+
+@{
+    ViewData["Title"] = "Shop";
+    var subcategories = Model.Subcategories;
+    var selectedSubcategory = Model.SelectedSubcategory ?? string.Empty;
+    var searchTerm = Model.SearchTerm ?? string.Empty;
+
+    string GetSubcategoryIconPath(string subcategory) => subcategory.ToLowerInvariant() switch
+    {
+        var value when value.Contains("bean") => "~/images/subcategories/bean-green-bean-snap-svgrepo-com.svg",
+        var value when value.Contains("grocery") || value.Contains("cereal") || value.Contains("pantry") => "~/images/subcategories/groceries-svgrepo-com.svg",
+        var value when value.Contains("pasta") => "~/images/subcategories/pasta-svgrepo-com.svg",
+        var value when value.Contains("poultry") || value.Contains("chicken") || value.Contains("meat") => "~/images/subcategories/poultry-leg-svgrepo-com.svg",
+        var value when value.Contains("snack") => "~/images/subcategories/snacks-popcorn-svgrepo-com.svg",
+        var value when value.Contains("soup") => "~/images/subcategories/soup-svgrepo-com.svg",
+        var value when value.Contains("tomato") => "~/images/subcategories/tomato-svgrepo-com.svg",
+        var value when value.Contains("toothpaste") || value.Contains("dental") || value.Contains("toiletry") || value.Contains("hygiene") || value.Contains("oral") => "~/images/subcategories/toothpaste-health-care-svgrepo-com.svg",
+        var value when value.Contains("vegetable") || value.Contains("produce") || value.Contains("salad") => "~/images/subcategories/vegetables-salad-svgrepo-com.svg",
+        _ => string.Empty
+    };
+
+    string GetSubcategoryDisplayName(string subcategory) =>
+        string.Equals(subcategory, "Pantry - Other", StringComparison.OrdinalIgnoreCase) ? "Other" : subcategory;
+
+    string GetShopUrl(int page, string? subcategory = null, string? search = null) =>
+        Url.Action("Index", "Shop", new
+        {
+            page,
+            subcategory = string.IsNullOrWhiteSpace(subcategory) || string.Equals(subcategory, "all", StringComparison.OrdinalIgnoreCase)
+                ? null
+                : subcategory,
+            search = string.IsNullOrWhiteSpace(search) ? null : search
+        }) ?? "#";
+}
+
+<style>
+    .shop-page .shop-filter-bar {
+        display: block;
+        border: 1px solid #d8e2ef;
+        border-radius: 24px;
+        background: #fff;
+        padding: 1.35rem 1.35rem 1rem;
+        box-shadow: none;
+    }
+
+    .shop-page .shop-subcategory-strip {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 1rem;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 0;
+        margin: 0;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .shop-page .shop-subcategory-strip::-webkit-scrollbar {
+        display: none;
+    }
+
+    .shop-page .shop-subcategory-rail {
+        display: flex;
+        align-items: center;
+        gap: .75rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .shop-page .shop-subcategory-strip-wrap {
+        min-width: 0;
+        flex: 1 1 auto;
+        overflow: hidden;
+    }
+
+    .shop-page .shop-subcategory-next {
+        width: 36px;
+        height: 36px;
+        border: 1px solid rgba(16, 47, 97, 0.08);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.92);
+        color: rgba(24, 49, 83, 0.58);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        box-shadow: 0 4px 12px rgba(16, 47, 97, 0.05);
+        transition: transform .15s ease, box-shadow .15s ease, opacity .15s ease, color .15s ease, border-color .15s ease;
+    }
+
+    .shop-page .shop-subcategory-next:hover:not(:disabled) {
+        color: rgba(24, 49, 83, 0.78);
+        border-color: rgba(16, 47, 97, 0.14);
+        box-shadow: 0 6px 14px rgba(16, 47, 97, 0.08);
+    }
+
+    .shop-page .shop-subcategory-next:disabled {
+        opacity: 0;
+        cursor: default;
+        box-shadow: none;
+        pointer-events: none;
+    }
+
+    .shop-page .shop-subcategory-card {
+        border: 0;
+        background: transparent;
+        padding: .35rem .25rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: .55rem;
+        flex: 0 0 96px;
+        color: #183153;
+        text-decoration: none;
+        transition: transform .15s ease, opacity .15s ease;
+    }
+
+    .shop-page .shop-subcategory-card:hover {
+        transform: translateY(-2px);
+        opacity: .92;
+    }
+
+    .shop-page .shop-subcategory-card:focus {
+        outline: 0;
+    }
+
+    .shop-page .shop-subcategory-card:focus-visible {
+        outline: 2px solid rgba(24, 49, 83, .25);
+        outline-offset: 3px;
+        border-radius: 20px;
+    }
+
+    .shop-page .shop-subcategory-card.active .shop-subcategory-icon {
+        background: #183153;
+        color: #fff;
+        box-shadow: 0 10px 20px rgba(24, 49, 83, .18);
+    }
+
+    .shop-page .shop-subcategory-card.active .shop-subcategory-label {
+        color: #183153;
+    }
+
+    .shop-page .shop-subcategory-icon {
+        width: 56px;
+        height: 56px;
+        border-radius: 18px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: #e8f1df;
+        overflow: hidden;
+        padding: .7rem;
+    }
+
+    .shop-page .shop-subcategory-icon img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        filter: brightness(0) saturate(100%) invert(49%) sepia(64%) saturate(563%) hue-rotate(46deg) brightness(96%) contrast(88%);
+    }
+
+    .shop-page .shop-subcategory-fallback {
+        color: #74a833;
+        font-size: 1.35rem;
+    }
+
+    .shop-page .shop-subcategory-label {
+        font-size: .92rem;
+        font-weight: 600;
+        line-height: 1.2;
+        text-align: center;
+    }
+
+    .shop-page .shop-toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        flex-wrap: nowrap;
+        width: 100%;
+    }
+
+    .shop-page .shop-toolbar-search {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .shop-page .shop-search-input-wrap {
+        width: 100%;
+    }
+
+    .shop-page .shop-search-input-wrap .form-control {
+        width: 100%;
+    }
+
+    .shop-page .shop-toolbar-actions {
+        flex: 0 0 auto;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 1rem;
+        flex-wrap: nowrap;
+    }
+
+    .shop-page .shop-cart-button {
+        width: auto;
+        white-space: nowrap;
+    }
+
+    @@media (max-width: 768px) {
+        .shop-page .shop-toolbar {
+            align-items: stretch;
+            flex-wrap: wrap;
+        }
+
+        .shop-page .shop-toolbar-actions,
+        .shop-page .shop-cart-button {
+            width: 100%;
+        }
+    }
+</style>
+
+<div class="shop-page py-4"
+     data-page-size="@Model.PageSize"
+     data-total-items="@Model.TotalItems">
+    <form id="shopAntiForgeryForm" class="d-none">
+        @Html.AntiForgeryToken()
+    </form>
+
+    <div class="donor-page-header inventory-page-header mb-4">
+        <div class="inventory-page-intro">
+            <h1 class="donor-page-title mb-1">Shop the Pantry</h1>
+            <p class="donor-page-subtitle mb-0">
+                Choose what you need today. Add items to your cart, then place one pickup order.
+            </p>
+        </div>
+    </div>
+
+    <section class="shop-cart-panel d-none" id="shopCartPanel" aria-labelledby="shopCartPanelLabel">
+        <div class="shop-cart-panel-header">
+            <div>
+                <span class="shop-kicker">Pickup Order</span>
+                <h2 class="h5 mb-0" id="shopCartPanelLabel">Your Cart</h2>
+            </div>
+            <button type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    id="cartCloseButton"
+                    aria-label="Close cart">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+
+        <div id="cartStatus" class="shop-cart-status d-none" aria-live="polite"></div>
+        <div id="cartItems" class="shop-cart-items"></div>
+        <div id="emptyCartMessage" class="shop-empty-cart">
+            Your cart is empty. Add pantry items and they will show up here.
+        </div>
+
+        <div class="shop-cart-panel-footer">
+            <div class="shop-cart-total-row">
+                <span>Total</span>
+                <strong><span id="cartTotal">0</span> points</strong>
+            </div>
+            <a class="btn btn-outline-secondary d-none" id="viewOrdersLink" asp-controller="Order" asp-action="History">View orders</a>
+            <button type="button" class="btn shop-checkout-button" id="checkoutButton">Place order</button>
+        </div>
+    </section>
+
+    <div class="modal fade shop-confirmation-modal"
+         id="checkoutConfirmationModal"
+         tabindex="-1"
+         aria-labelledby="checkoutConfirmationTitle"
+         aria-describedby="checkoutConfirmationMessage"
+         aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-body">
+                    <div class="shop-confirmation-icon" aria-hidden="true">
+                        <i class="bi bi-bag-check"></i>
+                    </div>
+                    <span class="shop-kicker">Pickup Order</span>
+                    <h2 class="shop-confirmation-title" id="checkoutConfirmationTitle">Confirm your order</h2>
+                    <p class="shop-confirmation-message" id="checkoutConfirmationMessage">
+                        Review your cart before placing this pickup order.
+                    </p>
+                    <div class="shop-confirmation-actions">
+                        <button type="button"
+                                class="btn btn-outline-secondary"
+                                data-bs-dismiss="modal">
+                            Keep shopping
+                        </button>
+                        <button type="button"
+                                class="btn shop-checkout-button"
+                                id="confirmCheckoutButton">
+                            Yes, place order
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.TotalInventoryItems == 0)
+    {
+        <div class="student-card text-center py-5">
+            <h2 class="h5 mb-2">No pantry items are available yet.</h2>
+            <p class="text-muted mb-0">Check back soon or contact the pantry team.</p>
+        </div>
+    }
+    else
+    {
+        <section class="shop-filter-bar mb-4" id="shopFilterBar">
+            <div class="shop-subcategory-rail">
+                <button type="button"
+                        class="shop-subcategory-next"
+                        id="shopSubcategoryPrevious"
+                        aria-label="Show previous shop categories">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+
+                <div class="shop-subcategory-strip-wrap">
+                    <div class="shop-subcategory-strip" id="shopSubcategoryStrip">
+                        <a class="shop-subcategory-card @(string.IsNullOrWhiteSpace(selectedSubcategory) ? "active" : "")"
+                           href="@GetShopUrl(1, null, searchTerm)">
+                            <span class="shop-subcategory-icon">
+                                <img src="@Url.Content("~/images/subcategories/groceries-svgrepo-com.svg")" alt="All Items" />
+                            </span>
+                            <span class="shop-subcategory-label">All Items</span>
+                        </a>
+                        @foreach (var subcategory in subcategories)
+                        {
+                            var iconPath = GetSubcategoryIconPath(subcategory);
+                            var displayName = GetSubcategoryDisplayName(subcategory);
+                            var isSelectedSubcategory = string.Equals(selectedSubcategory, subcategory, StringComparison.OrdinalIgnoreCase);
+                            <a class="shop-subcategory-card @(isSelectedSubcategory ? "active" : "")"
+                               href="@GetShopUrl(1, subcategory, searchTerm)">
+                                <span class="shop-subcategory-icon">
+                                    @if (!string.IsNullOrWhiteSpace(iconPath))
+                                    {
+                                        <img src="@Url.Content(iconPath)" alt="@displayName" />
+                                    }
+                                    else
+                                    {
+                                        <i class="bi bi-tag-fill shop-subcategory-fallback"></i>
+                                    }
+                                </span>
+                                <span class="shop-subcategory-label">@displayName</span>
+                            </a>
+                        }
+                    </div>
+                </div>
+
+                <button type="button"
+                        class="shop-subcategory-next"
+                        id="shopSubcategoryNext"
+                        aria-label="Show more shop categories">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            </div>
+
+            <form class="shop-toolbar" method="get" action="@Url.Action("Index", "Shop")">
+                @if (!string.IsNullOrWhiteSpace(selectedSubcategory))
+                {
+                    <input type="hidden" name="subcategory" value="@selectedSubcategory" />
+                }
+                <div class="shop-toolbar-search">
+                    <div class="shop-search-input-wrap">
+                        <i class="bi bi-search"></i>
+                        <input type="search"
+                               class="form-control"
+                               id="shopSearchInput"
+                               name="search"
+                               value="@searchTerm"
+                               placeholder="Search by item name, brand, subcategory, or size" />
+                    </div>
+                </div>
+
+                <div class="shop-toolbar-actions">
+                    <button type="submit" class="btn btn-outline-secondary">Search</button>
+                    @if (Model.HasActiveFilters)
+                    {
+                        <a class="btn btn-outline-secondary" href="@GetShopUrl(1)">Clear</a>
+                    }
+                    <button type="button"
+                            class="btn shop-cart-button"
+                            id="cartToggleButton"
+                            aria-controls="shopCartPanel"
+                            aria-expanded="false">
+                        <i class="bi bi-basket2"></i>
+                        Cart
+                        <span id="cartCountBadge" class="badge rounded-pill">0</span>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        @if (!Model.Items.Any())
+        {
+            <div class="student-card text-center py-5" id="shopEmptyResults">
+                <h2 class="h5 mb-2">No pantry items match that search.</h2>
+                <p class="text-muted mb-0">Try a different search or switch categories to see more items.</p>
+            </div>
+        }
+        else
+        {
+            <div class="shop-grid mb-4" id="shopGrid">
+                @{
+                    var itemIndex = 0;
+                }
+                @foreach (var item in Model.Items)
+                {
+                    var isOutOfStock = item.Quantity <= 0;
+                    var cardClass = isOutOfStock ? "shop-item-card out-of-stock" : "shop-item-card";
+                    var loadPriority = itemIndex < 4 ? "high" : "low";
+                    var loadingMode = itemIndex < 4 ? "eager" : "lazy";
+
+                    <article class="@cardClass"
+                             data-shop-item
+                             data-upc="@item.UPC"
+                             data-stock="@item.Quantity"
+                             data-subcategory="@item.Subcategory"
+                             data-item-name="@item.ItemName"
+                             data-brand-name="@item.BrandName"
+                             data-unit-size="@item.UnitSize">
+                        <div class="shop-item-image">
+                            <img src="@item.ImageUrl"
+                             alt="@item.ItemName"
+                             class="shop-item-image-small @(isOutOfStock ? "shop-item-unavailable" : "")"
+                             loading="@loadingMode"
+                             fetchpriority="@loadPriority"
+                             decoding="async"
+                             width="300"
+                             height="300"
+                             data-name="@item.ItemName"
+                             data-brand="@item.BrandName"
+                             data-category="@item.Subcategory"
+                             data-size="@item.UnitSize"
+                             data-points="@item.Points"
+                             data-stock="@item.Quantity"
+                             onmouseover="previewImage(this.src)"
+                             onmouseout="hidePreview()"
+                             onclick="showImage(this)"
+                             onerror="this.classList.add('d-none'); this.nextElementSibling.classList.remove('d-none');" />
+                            <div class="shop-image-fallback d-none">
+                                <img src="~/images/pantreatsLogo.png" alt="Pantreats" class="fallback-logo" />
+                                <p>Photo Coming Soon</p>
+                            </div>
+                        </div>
+
+                        <div class="shop-item-body">
+                            <div class="shop-item-meta">@item.Subcategory</div>
+                            <h2 class="shop-item-title">@item.ItemName</h2>
+                            <p class="shop-item-brand">@item.BrandName</p>
+                            <p class="shop-item-size">@item.UnitSize</p>
+                        </div>
+
+                        <div class="shop-item-footer">
+                            <span class="shop-stock @(isOutOfStock ? "shop-stock-empty" : "")">
+                                @(isOutOfStock ? "Out of stock" : $"{item.Quantity} available")
+                            </span>
+
+                            <button type="button"
+                                    class="btn shop-add-button"
+                                    data-upc="@item.UPC"
+                                    @(isOutOfStock ? "disabled" : "")>
+                                @(isOutOfStock ? "Currently Unavailable" : "Add to cart")
+                            </button>
+                        </div>
+                    </article>
+
+                    itemIndex++;
+                }
+            </div>
+        }
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav aria-label="Shop page navigation" class="shop-pagination" id="shopPagination">
+                <a class="shop-page-link @(Model.HasPreviousPage ? "" : "disabled")"
+                   href="@GetShopUrl(Model.PageNumber - 1, selectedSubcategory, searchTerm)">Previous</a>
+                <div class="shop-page-numbers">
+                    @for (var pageNumber = 1; pageNumber <= Model.TotalPages; pageNumber++)
+                    {
+                        <a class="shop-page-number @(pageNumber == Model.PageNumber ? "active" : "")"
+                           href="@GetShopUrl(pageNumber, selectedSubcategory, searchTerm)">@pageNumber</a>
+                    }
+                </div>
+                <a class="shop-page-link @(Model.HasNextPage ? "" : "disabled")"
+                   href="@GetShopUrl(Model.PageNumber + 1, selectedSubcategory, searchTerm)">Next</a>
+            </nav>
+        }
+    }
+
+</div>
+
+<div id="imagePreview" class="image-preview">
+    <img id="previewImage" src="" />
+</div>
+
+<div id="imagePopup" class="image-popup" onclick="closeImage()">
+
+    <div class="popup-content" onclick="event.stopPropagation()">
+
+        <button type="button" id="popupPrev" class="popup-arrow popup-prev" onclick="previousItem()">
+            &#10094;
+        </button>
+
+        <button type="button" id="popupNext" class="popup-arrow popup-next" onclick="nextItem()">
+            &#10095;
+        </button>
+
+        <img id="popupImage" src="" alt="Pantry Item" />
+
+        <p id="popupUnavailable" class="popup-unavailable-message d-none">
+            This item is currently unavailable.<br>
+            Please see pantry staff for assistance.
+        </p>
+
+        <div class="popup-info">
+
+            <div class="popup-category" id="popupCategory"></div>
+
+            <h2 class="popup-title" id="popupName"></h2>
+
+            <p class="popup-brand" id="popupBrand"></p>
+
+            <p class="popup-size" id="popupSize"></p>
+
+            <div class="popup-details">
+
+                <div class="popup-detail">
+                    <strong>Points</strong>
+                    <span id="popupPoints"></span>
+                </div>
+
+                <div class="popup-detail">
+                    <strong>Available</strong>
+                    <span id="popupStock"></span>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            const addUrl = '@Url.Action("AddToCart", "Shop")';
+            const checkoutUrl = '@Url.Action("Checkout", "Shop")';
+            const cartKey = 'pantreats-shop-cart';
+            const cartOpenKey = 'pantreats-shop-cart-open';
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+            const itemCards = Array.from(document.querySelectorAll('[data-shop-item]'));
+            let currentIndex = 0;
+            let visibleImages = Array.from(document.querySelectorAll(".shop-item-image-small"));
+            const cartPanel = document.getElementById('shopCartPanel');
+            const cartToggleButton = document.getElementById('cartToggleButton');
+            const cartCloseButton = document.getElementById('cartCloseButton');
+            const cartItems = document.getElementById('cartItems');
+            const emptyCartMessage = document.getElementById('emptyCartMessage');
+            const cartCountBadge = document.getElementById('cartCountBadge');
+            const cartTotal = document.getElementById('cartTotal');
+            const cartStatus = document.getElementById('cartStatus');
+            const checkoutButton = document.getElementById('checkoutButton');
+            const checkoutConfirmationElement = document.getElementById('checkoutConfirmationModal');
+            const checkoutConfirmationMessage = document.getElementById('checkoutConfirmationMessage');
+            const confirmCheckoutButton = document.getElementById('confirmCheckoutButton');
+            const checkoutConfirmation = bootstrap.Modal.getOrCreateInstance(checkoutConfirmationElement);
+            const viewOrdersLink = document.getElementById('viewOrdersLink');
+            const subcategoryStrip = document.getElementById('shopSubcategoryStrip');
+            const subcategoryPreviousButton = document.getElementById('shopSubcategoryPrevious');
+            const subcategoryNextButton = document.getElementById('shopSubcategoryNext');
+
+            let cart = loadCart().map(normalizeCartItem).filter(item => item.upc);
+            let statusTimeoutId = null;
+            let statusHideTimeoutId = null;
+            let isCheckingOut = false;
+
+            document.querySelectorAll('.shop-add-button').forEach(button => {
+                button.addEventListener('click', () => addItem(button));
+            });
+
+            cartToggleButton?.addEventListener('click', toggleCart);
+            cartCloseButton?.addEventListener('click', closeCart);
+            checkoutButton.addEventListener('click', showCheckoutConfirmation);
+            confirmCheckoutButton.addEventListener('click', checkout);
+
+            function updateSubcategoryNavState() {
+                if (!subcategoryStrip || !subcategoryPreviousButton || !subcategoryNextButton) {
+                    return;
+                }
+
+                const maxScrollLeft = subcategoryStrip.scrollWidth - subcategoryStrip.clientWidth;
+                const hasOverflow = maxScrollLeft > 8;
+                const atStart = subcategoryStrip.scrollLeft <= 8;
+                const atEnd = subcategoryStrip.scrollLeft >= maxScrollLeft - 8;
+
+                subcategoryPreviousButton.hidden = !hasOverflow;
+                subcategoryNextButton.hidden = !hasOverflow;
+                subcategoryPreviousButton.disabled = atStart;
+                subcategoryNextButton.disabled = atEnd;
+            }
+
+            if (subcategoryStrip && subcategoryPreviousButton && subcategoryNextButton) {
+                subcategoryPreviousButton.addEventListener('click', () => {
+                    const scrollAmount = Math.max(220, Math.floor(subcategoryStrip.clientWidth * 0.72));
+
+                    subcategoryStrip.scrollBy({
+                        left: -scrollAmount,
+                        behavior: 'smooth'
+                    });
+                });
+
+                subcategoryNextButton.addEventListener('click', () => {
+                    const scrollAmount = Math.max(220, Math.floor(subcategoryStrip.clientWidth * 0.72));
+
+                    subcategoryStrip.scrollBy({
+                        left: scrollAmount,
+                        behavior: 'smooth'
+                    });
+                });
+
+                subcategoryStrip.addEventListener('scroll', updateSubcategoryNavState);
+                window.addEventListener('resize', updateSubcategoryNavState);
+                updateSubcategoryNavState();
+            }
+
+            renderCart();
+
+            if (sessionStorage.getItem(cartOpenKey) === 'true') {
+                openCart();
+            }
+
+            function loadCart() {
+                try {
+                    return JSON.parse(sessionStorage.getItem(cartKey) || '[]');
+                } catch {
+                    return [];
+                }
+            }
+
+            function saveCart() {
+                sessionStorage.setItem(cartKey, JSON.stringify(cart));
+            }
+
+            async function addItem(button) {
+                const upc = button.dataset.upc;
+                clearStatus();
+                viewOrdersLink.classList.add('d-none');
+
+                const existingItem = cart.find(item => item.upc === upc);
+                const requestedQuantity = (existingItem?.quantity || 0) + 1;
+
+                button.disabled = true;
+                const originalText = button.textContent;
+                button.textContent = 'Adding...';
+
+                try {
+                    const response = await fetch(addUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'RequestVerificationToken': token
+                        },
+                        body: JSON.stringify({ upc, requestedQuantity })
+                    });
+
+                    const result = await readJson(response);
+
+                    if (!response.ok || !result.success) {
+                        setStatus(result.message || 'That item could not be added.', 'danger');
+                        openCart();
+                        return;
+                    }
+
+                    if (existingItem) {
+                        existingItem.quantity = requestedQuantity;
+                        existingItem.availableStock = Math.max(existingItem.availableStock || 0, Number(result.item.quantity || result.item.Quantity || requestedQuantity));
+                    } else {
+                        const cartItem = normalizeCartItem(result.item, result.item.quantity || result.item.Quantity);
+                        cartItem.quantity = 1;
+                        cart.push(cartItem);
+                    }
+
+                    saveCart();
+                    renderCart();
+                    setStatus(`${result.item.itemName} added.`, 'success');
+                    openCart();
+                } finally {
+                    button.disabled = false;
+                    button.textContent = originalText;
+                }
+            }
+
+            function showCheckoutConfirmation() {
+                clearStatus();
+                viewOrdersLink.classList.add('d-none');
+
+                if (cart.length === 0) {
+                    setStatus('Add at least one item before checkout.', 'danger');
+                    return;
+                }
+
+                const itemCount = getCartQuantity();
+                const itemLabel = itemCount === 1 ? 'item' : 'items';
+                const pointLabel = itemCount === 1 ? 'point' : 'points';
+                checkoutConfirmationMessage.textContent =
+                    `You’re about to place a pickup order for ${itemCount} ${itemLabel}, totaling ${itemCount} ${pointLabel}. Would you like to continue?`;
+                checkoutConfirmation.show();
+            }
+
+            async function checkout() {
+                if (isCheckingOut || cart.length === 0) {
+                    checkoutConfirmation.hide();
+                    return;
+                }
+
+                isCheckingOut = true;
+                confirmCheckoutButton.disabled = true;
+                confirmCheckoutButton.textContent = 'Placing...';
+                checkoutButton.disabled = true;
+                checkoutButton.textContent = 'Placing...';
+                checkoutConfirmation.hide();
+
+                try {
+                    const checkedOutUPCs = cart.flatMap(item => Array(item.quantity).fill(item.upc));
+                    const response = await fetch(checkoutUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'RequestVerificationToken': token
+                        },
+                        body: JSON.stringify({
+                            upcs: checkedOutUPCs
+                        })
+                    });
+
+                    const result = await readJson(response);
+
+                    if (!response.ok || !result.success) {
+                        setStatus(result.message || 'Checkout could not be completed.', 'danger');
+                        return;
+                    }
+
+                    checkedOutUPCs.forEach(decrementStock);
+                    cart = [];
+                    saveCart();
+                    renderCart();
+                    setStatus(result.message, 'success');
+                    viewOrdersLink.classList.remove('d-none');
+                } finally {
+                    isCheckingOut = false;
+                    confirmCheckoutButton.disabled = false;
+                    confirmCheckoutButton.textContent = 'Yes, place order';
+                    checkoutButton.disabled = false;
+                    checkoutButton.textContent = 'Place order';
+                    renderCart();
+                }
+            }
+
+            function renderCart() {
+                cartItems.innerHTML = '';
+                const itemCount = getCartQuantity();
+
+                cartCountBadge.textContent = itemCount;
+                cartTotal.textContent = itemCount;
+                emptyCartMessage.classList.toggle('d-none', cart.length > 0);
+                checkoutButton.disabled = cart.length === 0;
+
+                cart.forEach(item => {
+                    const row = document.createElement('div');
+                    row.className = 'shop-cart-row';
+                    row.innerHTML = `
+                        <div class="shop-cart-details">
+                            <strong>${escapeHtml(item.itemName)}</strong>
+                            <span>${escapeHtml(item.brandName || 'Pantry item')} ${item.unitSize ? '&middot; ' + escapeHtml(item.unitSize) : ''}</span>
+                            <em>${item.quantity} ${item.quantity === 1 ? 'item' : 'items'} &middot; ${item.quantity} ${item.quantity === 1 ? 'point' : 'points'}</em>
+                        </div>
+                        <div class="shop-cart-quantity" data-cart-upc="${escapeHtml(item.upc)}">
+                            <button type="button" class="btn shop-cart-quantity-button" data-quantity-action="decrease" aria-label="Decrease quantity">-</button>
+                            <input type="number"
+                                   class="form-control shop-cart-quantity-input"
+                                   min="0"
+                                   step="1"
+                                   value="${item.quantity}"
+                                   inputmode="numeric"
+                                   aria-label="Quantity for ${escapeHtml(item.itemName)}" />
+                            <button type="button" class="btn shop-cart-quantity-button" data-quantity-action="increase" aria-label="Increase quantity">+</button>
+                        </div>
+                    `;
+
+                    const quantityWrap = row.querySelector('.shop-cart-quantity');
+                    const quantityInput = row.querySelector('.shop-cart-quantity-input');
+                    const decreaseButton = quantityWrap.querySelector('[data-quantity-action="decrease"]');
+                    const increaseButton = quantityWrap.querySelector('[data-quantity-action="increase"]');
+
+                    decreaseButton.addEventListener('click', () => {
+                        updateCartItemQuantity(item.upc, item.quantity - 1, true);
+                    });
+
+                    increaseButton.addEventListener('click', () => {
+                        updateCartItemQuantity(item.upc, item.quantity + 1, false);
+                    });
+
+                    quantityInput.addEventListener('change', () => {
+                        updateCartItemQuantity(item.upc, Number(quantityInput.value), true);
+                    });
+
+                    quantityInput.addEventListener('blur', () => {
+                        quantityInput.value = String(getCartItemQuantity(item.upc));
+                    });
+
+                    cartItems.appendChild(row);
+                });
+            }
+
+            function updateCartItemQuantity(upc, nextQuantity, allowRemoval) {
+                const cartItem = cart.find(item => item.upc === upc);
+                if (!cartItem) {
+                    return;
+                }
+
+                const parsedQuantity = Number(nextQuantity);
+                const stock = getAvailableStock(upc);
+
+                if (!Number.isFinite(parsedQuantity)) {
+                    renderCart();
+                    return;
+                }
+
+                if (parsedQuantity <= 0) {
+                    if (allowRemoval) {
+                        cart = cart.filter(item => item.upc !== upc);
+                        saveCart();
+                        renderCart();
+                    } else {
+                        renderCart();
+                    }
+
+                    return;
+                }
+
+                if (parsedQuantity > stock) {
+                    cartItem.quantity = stock;
+                    saveCart();
+                    renderCart();
+                    setStatus(`Only ${stock} ${cartItem.itemName} ${stock === 1 ? 'is' : 'are'} available right now.`, 'info');
+                    return;
+                }
+
+                cartItem.quantity = Math.max(1, Math.floor(parsedQuantity));
+                saveCart();
+                renderCart();
+            }
+
+            function getAvailableStock(upc) {
+                const card = itemCards.find(item => item.dataset.upc === upc);
+                if (card) {
+                    return Math.max(0, Number(card.dataset.stock || 0));
+                }
+
+                const cartItem = cart.find(item => item.upc === upc);
+                return Math.max(0, Number(cartItem?.availableStock || Number.MAX_SAFE_INTEGER));
+            }
+
+            function getCartItemQuantity(upc) {
+                return cart.find(item => item.upc === upc)?.quantity || 1;
+            }
+
+            function decrementStock(upc) {
+                const cartItem = cart.find(item => item.upc === upc);
+                if (cartItem && Number.isFinite(Number(cartItem.availableStock))) {
+                    cartItem.availableStock = Math.max(0, Number(cartItem.availableStock) - 1);
+                }
+
+                const card = itemCards.find(item => item.dataset.upc === upc);
+                if (!card) {
+                    return;
+                }
+
+                const stock = Math.max(0, Number(card.dataset.stock || 0) - 1);
+                const stockLabel = card.querySelector('.shop-stock');
+                const addButton = card.querySelector('.shop-add-button');
+                card.dataset.stock = String(stock);
+
+                if (stock <= 0) {
+                    stockLabel.textContent = 'Out of stock';
+                    stockLabel.classList.add('shop-stock-empty');
+                    addButton.textContent = 'Unavailable';
+                    addButton.disabled = true;
+                    return;
+                }
+
+                stockLabel.textContent = `${stock} available`;
+            }
+
+            function normalizeCartItem(item, availableStock = null) {
+                return {
+                    upc: item.upc || item.UPC,
+                    itemName: item.itemName || item.ItemName,
+                    brandName: item.brandName || item.BrandName,
+                    unitSize: item.unitSize || item.UnitSize,
+                    availableStock: Math.max(0, Number(availableStock ?? item.availableStock ?? item.AvailableStock ?? Number.MAX_SAFE_INTEGER)),
+                    quantity: Math.max(1, Number(item.quantity || item.Quantity || 1))
+                };
+            }
+
+            function getCartQuantity() {
+                return cart.reduce((total, item) => total + item.quantity, 0);
+            }
+
+            function toggleCart() {
+                if (cartPanel.classList.contains('d-none')) {
+                    openCart();
+                } else {
+                    closeCart();
+                }
+            }
+
+            function openCart() {
+                cartPanel.classList.remove('d-none');
+                cartToggleButton?.setAttribute('aria-expanded', 'true');
+                sessionStorage.setItem(cartOpenKey, 'true');
+            }
+
+            function closeCart() {
+                cartPanel.classList.add('d-none');
+                cartToggleButton?.setAttribute('aria-expanded', 'false');
+                sessionStorage.setItem(cartOpenKey, 'false');
+            }
+
+            async function readJson(response) {
+                try {
+                    return await response.json();
+                } catch {
+                    return { success: false };
+                }
+            }
+
+            function setStatus(message, type) {
+                if (statusTimeoutId) {
+                    window.clearTimeout(statusTimeoutId);
+                }
+
+                if (statusHideTimeoutId) {
+                    window.clearTimeout(statusHideTimeoutId);
+                    statusHideTimeoutId = null;
+                }
+
+                cartStatus.textContent = message;
+                cartStatus.className = `shop-cart-status shop-cart-status-${type} is-visible`;
+                statusTimeoutId = window.setTimeout(() => {
+                    clearStatus();
+                }, 3000);
+            }
+
+            function clearStatus() {
+                if (statusTimeoutId) {
+                    window.clearTimeout(statusTimeoutId);
+                    statusTimeoutId = null;
+                }
+
+                if (!cartStatus.textContent.trim().length) {
+                    cartStatus.className = 'shop-cart-status';
+                    return;
+                }
+
+                cartStatus.classList.remove('is-visible');
+                cartStatus.classList.add('is-hiding');
+
+                if (statusHideTimeoutId) {
+                    window.clearTimeout(statusHideTimeoutId);
+                }
+
+                statusHideTimeoutId = window.setTimeout(() => {
+                    cartStatus.textContent = '';
+                    cartStatus.className = 'shop-cart-status';
+                    statusHideTimeoutId = null;
+                }, 220);
+            }
+
+            function escapeHtml(value) {
+                return String(value || '')
+                    .replaceAll('&', '&amp;')
+                    .replaceAll('<', '&lt;')
+                    .replaceAll('>', '&gt;')
+                    .replaceAll('"', '&quot;')
+                    .replaceAll("'", '&#039;');
+            }
+        window.previewImage = function(src) {
+            document.getElementById("previewImage").src = src;
+            document.getElementById("imagePreview").style.display = "block";
+        }
+
+        window.hidePreview = function() {
+            document.getElementById("imagePreview").style.display = "none";
+        }
+        
+        window.showImage = function(img){
+            currentIndex = visibleImages.indexOf(img);
+
+            document.getElementById("popupImage").src = img.src;
+
+            document.getElementById("popupName").textContent =
+                img.dataset.name;
+
+            document.getElementById("popupBrand").textContent =
+                img.dataset.brand;
+
+            document.getElementById("popupCategory").textContent =
+                img.dataset.category;
+
+            document.getElementById("popupSize").textContent =
+                img.dataset.size;
+
+            document.getElementById("popupPoints").textContent =
+                img.dataset.points;
+
+            document.getElementById("popupStock").textContent =
+                img.dataset.stock;
+
+            document.getElementById("imagePopup").classList.add("show");
+
+        const popupImage = document.getElementById("popupImage");
+        const unavailableMessage = document.getElementById("popupUnavailable");
+
+        if (Number(img.dataset.stock) <= 0) {
+            popupImage.classList.add("popup-unavailable");
+            unavailableMessage.classList.remove("d-none");
+        } else {
+            popupImage.classList.remove("popup-unavailable");
+            unavailableMessage.classList.add("d-none");
+        }
+
+            updatePopupArrows();
+        }
+
+        window.nextItem = function () {
+
+            do {
+                currentIndex++;
+            } while (
+                currentIndex < visibleImages.length &&
+                visibleImages[currentIndex].classList.contains("d-none")
+            );
+
+            if (currentIndex >= visibleImages.length) {
+                currentIndex = visibleImages.length - 1;
+                return;
+            }
+
+            showImage(visibleImages[currentIndex]);
+        }
+        window.previousItem = function () {
+
+            do {
+                currentIndex--;
+            } while (
+                currentIndex >= 0 &&
+                visibleImages[currentIndex].classList.contains("d-none")
+            );
+
+            if (currentIndex < 0) {
+                currentIndex = 0;
+                return;
+            }
+
+            showImage(visibleImages[currentIndex]);
+        }
+        function updatePopupArrows() {
+            document.getElementById("popupPrev").style.display =
+                currentIndex === 0 ? "none" : "flex";
+
+            document.getElementById("popupNext").style.display =
+                currentIndex === visibleImages.length - 1 ? "none" : "flex";
+        }
+
+        window.closeImage = function() {
+            document.getElementById("imagePopup").classList.remove("show");
+        }
+
+        })();
+    </script>
+}
